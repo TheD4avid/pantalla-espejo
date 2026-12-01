@@ -919,7 +919,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmd, int show) {
         SendMessageA(hwnd, WM_SETICON, ICON_BIG, (LPARAM) hIcon);
         SendMessageA(hwnd, WM_SETICON, ICON_SMALL, (LPARAM) hIcon);
     }
-    ShowWindow(hwnd, show);
+    /* Show the window always: when the SFX stub (or anything else) starts
+       this app with STARTF_USESHOWWINDOW/SW_HIDE, that value arrives here
+       as nCmdShow, and ShowWindow(hwnd, nCmdShow) would leave the window
+       created but hidden, with the process running and no visible window. */
+    (void) show;
+    ShowWindow(hwnd, SW_SHOWNORMAL);
     UpdateWindow(hwnd);
 
     while (GetMessageA(&msg, NULL, 0, 0) > 0) {
