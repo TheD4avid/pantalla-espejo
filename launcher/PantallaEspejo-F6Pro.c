@@ -8,9 +8,13 @@
  *   1080p (1080 x 2400 portrait / 2400 x 1080 landscape), 60 fps cap,
  *   H.264, 12 Mbps, Opus audio mirrored to the PC, D3D11VA decoding.
  *
- * Compile (MinGW-w64, as done in .github/workflows/poco-f6-pro.yml):
- *   x86_64-w64-mingw32-gcc -O2 -s -o PantallaEspejo-F6Pro.exe PantallaEspejo-F6Pro.c
- *   x86_64-w64-mingw32-gcc -O2 -s -DAUDIO_DUP -o PantallaEspejo-F6Pro-AudioDup.exe PantallaEspejo-F6Pro.c
+ * This is a GUI-subsystem program: it shows NO console window, and it
+ * starts scrcpy with CREATE_NO_WINDOW, so the only window you see is
+ * the mirror itself. Errors are reported with a message box.
+ *
+ * Compile (MinGW-w64 / llvm-mingw, as done in .github/workflows/poco-f6-pro.yml):
+ *   x86_64-w64-mingw32-gcc -O2 -s -mwindows -o PantallaEspejo-F6Pro.exe PantallaEspejo-F6Pro.c
+ *   x86_64-w64-mingw32-gcc -O2 -s -mwindows -DAUDIO_DUP -o PantallaEspejo-F6Pro-AudioDup.exe PantallaEspejo-F6Pro.c
  *
  * With AUDIO_DUP defined, audio also keeps playing on the phone
  * (--audio-dup, Android 13+; some apps can opt out of capture).
@@ -38,30 +42,27 @@
     " --pause-on-exit=if-error"
 #endif
 
-static void pause_and_exit(int code) {
-    printf("\nPulsa una tecla para cerrar...\n");
-    fflush(stdout);
-    getchar();
-    exit(code);
+#define TITLE "Pantalla Espejo - POCO F6 Pro"
+
+static void fail(const char *msg) {
+    MessageBoxA(NULL, msg, TITLE, MB_OK | MB_ICONERROR);
+    exit(1);
 }
 
 int main(void) {
     char exe_dir[MAX_PATH];
     char scrcpy_path[MAX_PATH];
     char cmdline[MAX_PATH * 2 + 1024];
+    char err[1024];
     char *slash;
     DWORD len;
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     DWORD exit_code = 0;
 
-    printf("Pantalla Espejo - POCO F6 Pro (1080p, 60 fps, audio espejo)\n");
-    printf("Buscando scrcpy.exe junto a este ejecutable...\n\n");
-
     len = GetModuleFileNameA(NULL, exe_dir, sizeof(exe_dir));
     if (len == 0 || len >= sizeof(exe_dir)) {
-        printf("ERROR: no pude saber donde esta este .exe (GetModuleFileName fallo).\n");
-        pause_and_exit(1);
+        fail("No pude saber donde esta este .exe.");
     }
 
     slash = strrchr(exe_dir, '\\');
@@ -70,33 +71,38 @@ int main(void) {
     }
 
     if (snprintf(scrcpy_path, sizeof(scrcpy_path), "%s\\scrcpy.exe", exe_dir) < 0) {
-        printf("ERROR: la ruta a scrcpy.exe es demasiado larga.\n");
-        pause_and_exit(1);
+        fail("La ruta a scrcpy.exe es demasiado larga.");
     }
 
     /* scrcpy.exe must be in the same folder as this launcher. */
     if (GetFileAttributesA(scrcpy_path) == INVALID_FILE_ATTRIBUTES) {
-        printf("ERROR: no encontre scrcpy.exe en:\n  %s\n\n", scrcpy_path);
-        printf("Descomprime el ZIP completo en una carpeta y vuelve a\n");
-        printf("hacer doble clic en PantallaEspejo-F6Pro.exe desde ahi.\n");
-        printf("No muevas solo este .exe a otra carpeta.\n");
-        pause_and_exit(1);
+        snprintf(err, sizeof(err),
+                 "No encontre scrcpy.exe en:\n%s\n\n"
+                 "Descomprime el ZIP completo en una carpeta y vuelve a\n"
+                 "hacer doble clic en PantallaEspejo-F6Pro.exe desde ahi.\n"
+                 "No muevas solo este .exe a otra carpeta.",
+                 scrcpy_path);
+        fail(err);
     }
 
     if (snprintf(cmdline, sizeof(cmdline), "\"%s\"%s", scrcpy_path, PRESET_ARGS) < 0) {
-        printf("ERROR: la linea de comandos es demasiado larga.\n");
-        pause_and_exit(1);
+        fail("La linea de comandos es demasiado larga.");
     }
-
-    printf("Ejecutando:\n  %s\n\n", cmdline);
 
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
+    /* Hide any console: scrcpy.exe is a console program, so without
+       CREATE_NO_WINDOW Windows would open a console window for it. */
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
     memset(&pi, 0, sizeof(pi));
 
-    if (!CreateProcessA(NULL, cmdline, NULL, NULL, TRUE, 0, NULL, exe_dir, &si, &pi)) {
-        printf("ERROR: no pude iniciar scrcpy.exe (codigo %lu).\n", (unsigned long) GetLastError());
-        pause_and_exit(1);
+    if (!CreateProcessA(NULL, cmdline, NULL, NULL, TRUE, CREATE_NO_WINDOW,
+                        NULL, exe_dir, &si, &pi)) {
+        snprintf(err, sizeof(err),
+                 "No pude iniciar scrcpy.exe (codigo %lu).",
+                 (unsigned long) GetLastError());
+        fail(err);
     }
 
     WaitForSingleObject(pi.hProcess, INFINITE);
@@ -105,10 +111,12 @@ int main(void) {
     CloseHandle(pi.hThread);
 
     if (exit_code != 0) {
-        printf("\nscrcpy termino con codigo %lu.\n", (unsigned long) exit_code);
-        printf("Revisa que el POCO F6 Pro este conectado por USB, con la\n");
-        printf("depuracion USB activada y la pantalla desbloqueada.\n");
-        pause_and_exit((int) exit_code);
+        snprintf(err, sizeof(err),
+                 "scrcpy termino con codigo %lu.\n\n"
+                 "Revisa que el POCO F6 Pro este conectado por USB, con la\n"
+                 "depuracion USB activada y la pantalla desbloqueada.",
+                 (unsigned long) exit_code);
+        fail(err);
     }
 
     return 0;
