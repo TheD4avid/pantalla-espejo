@@ -1,4 +1,4 @@
-# Pantalla Espejo 1.0
+# Pantalla Espejo 1.1
 
 Versión propia de scrcpy v5.0.1, optimizada para el **POCO F6 Pro** en Windows.
 No hay que escribir comandos: haz doble clic en **`Pantalla Espejo.exe`**
@@ -20,7 +20,19 @@ ejemplo **Pantalla Espejo - POCO 23113RKC6G**.
 - H.264 a 12 Mbps, decodificación por hardware D3D11VA
 - El teléfono no se duerme mientras está conectado (`--stay-awake`)
 
+## Instalación (recomendado)
+
+Ejecuta **`Pantalla Espejo-Setup-1.1.exe`**: instala la app en
+`C:\Program Files\Pantalla Espejo`, crea el acceso directo en el menú
+Inicio y en el escritorio, y registra el desinstalador en el Panel de
+control. Tu configuración (en `%APPDATA%\Pantalla Espejo\`) no se borra
+al desinstalar.
+
+También puedes usar el `.exe` único o el ZIP (portátil, sin instalar):
+descomprime el ZIP y ejecuta `Pantalla Espejo.exe` desde ahí.
+
 ## Barra de menú
+
 
 | Menú | Opciones |
 | --- | --- |
@@ -89,6 +101,14 @@ usa el `.exe`.
 ![Menú Vídeo](screenshots/menu-video.svg)
 
 ![Menú de la bandeja con el espejo en marcha](screenshots/menu-bandeja.svg)
+
+![Barra de menú sobre la ventana del espejo](screenshots/menu-espejo.svg)
+
+Con el espejo en marcha, las mismas opciones (Vídeo, Audio, Ventana,
+Conexión, Control, Grabar, Detener espejo y Configuración) también están
+en una barra en la parte superior de la ventana del espejo: aparece al
+acercar el ratón a su borde superior y se esconde sola al alejarlo, para
+no tapar el juego. Al cerrar un menú, el teclado vuelve al espejo.
 
 ## Antes de conectar
 
