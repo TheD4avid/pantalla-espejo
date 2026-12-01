@@ -42,12 +42,6 @@ static void fail(const char *msg) {
     exit(1);
 }
 
-static void fail2(const char *prefix, const char *detail) {
-    char buf[2048];
-    snprintf(buf, sizeof(buf), "%s\n%s", prefix, detail);
-    fail(buf);
-}
-
 /* Best-effort recursive delete of a folder tree. Failures are ignored:
    the adb server of a previous run may still hold adb.exe open. */
 static void delete_tree(const char *dir) {
@@ -201,7 +195,7 @@ int main(void) {
         snprintf(zip_path, sizeof(zip_path), "%s\\paquete.zip", work_dir) < 0 ||
         snprintf(extract_dir, sizeof(extract_dir), "%s\\extraido", work_dir) < 0 ||
         snprintf(launcher_path, sizeof(launcher_path),
-                 "%s\\PantallaEspejo-F6Pro\\PantallaEspejo-F6Pro.exe", extract_dir) < 0) {
+                 "%s\\PantallaEspejo-POCOF6Pro\\PantallaEspejo-POCOF6Pro.exe", extract_dir) < 0) {
         CloseHandle(h);
         fail("Las rutas temporales son demasiado largas.");
     }
