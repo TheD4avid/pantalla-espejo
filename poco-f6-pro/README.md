@@ -71,12 +71,21 @@ artefactos, el bitrate es lo primero que se puede subir, no la resolución.
 
 ## Uso
 
+### Un solo archivo `.exe` (recomendado)
+
+Descarga **`PantallaEspejo-F6Pro.exe`** (un solo archivo, ~11 MB) y haz
+doble clic. Es autoextraíble: descomprime todo en una carpeta temporal
+de Windows y arranca el espejo solo. No hay que descomprimir nada a mano.
+
+### Desde el ZIP
+
 1. Descomprime el ZIP en una carpeta (por ejemplo, `C:\PantallaEspejo`).
 2. Conecta el F6 Pro por USB, desbloqueado.
-3. Haz doble clic en **`PantallaEspejo-F6Pro.exe`**.
+3. Haz doble clic en **`PantallaEspejo-F6Pro.exe`** (el lanzador de dentro
+   del ZIP).
 4. Se abre la ventana del espejo a 1080p y 60 fps, con el audio en la PC.
 
-No muevas solo el `.exe` a otra carpeta: necesita a su lado `scrcpy.exe`,
+No muevas solo el `.exe` del ZIP a otra carpeta: necesita a su lado `scrcpy.exe`,
 `adb.exe`, las DLL y el servidor (`scrcpy-server`). El `.exe` es el
 lanzador; todo el programa vive en su carpeta.
 
@@ -125,12 +134,15 @@ WiFi habrá algo más de latencia que por USB.
 ## Archivos de esta versión
 
 - `launcher/PantallaEspejo-F6Pro.c` — código fuente del lanzador `.exe`.
-- `poco-f6-pro/PantallaEspejo-F6Pro.bat` — preset en `.bat` (respaldo).
-- `poco-f6-pro/PantallaEspejo-F6Pro-AudioDup.bat` — variante con audio
-  también en el teléfono.
+- `launcher/PantallaEspejo-SFX.c` — código fuente del `.exe` único
+  autoextraíble (el stub que descomprime el ZIP con PowerShell y arranca
+  el lanzador).
+- `launcher/build_sfx.py` — une stub + ZIP + pie para construir el
+  `.exe` único: `python3 launcher/build_sfx.py stub.exe paquete.zip salida.exe`.
 - `.github/workflows/poco-f6-pro.yml` — compilación automática en
-  GitHub Actions: compila scrcpy para Windows 64 bits, compila el
-  lanzador con MinGW, empaqueta el ZIP y genera además un único
-  `.exe` autoextraíble (SFX) con todo dentro.
+  GitHub Actions (compila scrcpy para Windows 64 bits, el lanzador con
+  MinGW y el ZIP). **Nota:** GitHub no permite subir archivos de
+  workflow por API, así que este archivo hay que añadirlo desde la web
+  de GitHub (Add file → Create new file en la rama `poco-f6-pro`).
 
 Basado en scrcpy v5.0.1 (Genymobile), licencia Apache 2.0. Ver `LICENSE`.
