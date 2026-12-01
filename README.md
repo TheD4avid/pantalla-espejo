@@ -25,17 +25,17 @@ installed on the device. It works on _Linux_, _Windows_, and _macOS_.
 
 ![screenshot](assets/screenshot-debian-600.jpg)
 
-## Pantalla Espejo 1.1 (versión POCO F6 Pro, esta rama)
+## Pantalla Espejo 1.2 (versión POCO F6 Pro, esta rama)
 
 > Esta rama (`poco-f6-pro`) añade una versión propia para el **POCO F6 Pro** en
-> Windows: **Pantalla Espejo 1.1**, una app con barra de menú, icono propio y
+> Windows: **Pantalla Espejo 1.2**, una app con barra de menú, icono propio y
 > un preset optimizado (1080p, 60 fps, audio espejo), con instalador
-> (`Pantalla Espejo-Setup-1.1.exe`), `.exe` único autoextraíble y ZIP
+> (`Pantalla Espejo-Setup-1.2.exe`), `.exe` único autoextraíble y ZIP
 > portátil, sin ventana de consola. El título de la ventana muestra el
 > modelo del teléfono conectado, y mientras el espejo corre el menú completo
-> está en el icono de la bandeja del sistema (clic derecho) y en una barra
-> en la parte superior de la ventana del espejo (aparece al acercar el ratón
-> a su borde superior).
+> está integrado en la propia ventana del espejo (es parte de la ventana,
+> no una barra flotante) y en el icono de la bandeja del sistema
+> (clic derecho).
 >
 > Todo está en [poco-f6-pro/README.md](poco-f6-pro/README.md): descargas,
 > opciones del menú, conexión USB y WiFi, y cómo se construye.
@@ -43,7 +43,7 @@ installed on the device. It works on _Linux_, _Windows_, and _macOS_.
 > ![Ventana principal de Pantalla Espejo](poco-f6-pro/screenshots/ventana-principal.svg)
 > ![Menú Vídeo de Pantalla Espejo](poco-f6-pro/screenshots/menu-video.svg)
 > ![Menú de la bandeja de Pantalla Espejo](poco-f6-pro/screenshots/menu-bandeja.svg)
-> ![Barra de menú sobre la ventana del espejo](poco-f6-pro/screenshots/menu-espejo.svg)
+> ![Menú integrado en la ventana del espejo](poco-f6-pro/screenshots/menu-espejo.svg)
 
 It focuses on:
 
