@@ -1,4 +1,4 @@
-# Pantalla Espejo 1.1
+# Pantalla Espejo 1.2
 
 Versión propia de scrcpy v5.0.1, optimizada para el **POCO F6 Pro** en Windows.
 No hay que escribir comandos: haz doble clic en **`Pantalla Espejo.exe`**
@@ -22,7 +22,7 @@ ejemplo **Pantalla Espejo - POCO 23113RKC6G**.
 
 ## Instalación (recomendado)
 
-Ejecuta **`Pantalla Espejo-Setup-1.1.exe`**: instala la app en
+Ejecuta **`Pantalla Espejo-Setup-1.2.exe`**: instala la app en
 `C:\Program Files\Pantalla Espejo`, crea el acceso directo en el menú
 Inicio y en el escritorio, y registra el desinstalador en el Panel de
 control. Tu configuración (en `%APPDATA%\Pantalla Espejo\`) no se borra
@@ -65,12 +65,16 @@ automáticamente al abrir**.
 ## El menú mientras el espejo corre
 
 Con el espejo en marcha la ventana de configuración está cerrada, pero el
-menú sigue ahí: haz **clic derecho en el icono de la bandeja** (junto al
-reloj) y sale el mismo menú de la ventana — Vídeo, Audio, Ventana,
-Conexión, Control, Grabar, Iniciar/Detener espejo y Salir — para cambiar
-las opciones sin abrir la ventana. Los cambios se guardan y se aplican la
-próxima vez que inicies el espejo. Con doble clic en el icono vuelve a
-aparecer la ventana de configuración.
+menú sigue ahí en dos sitios. El principal: **la barra de menú está
+integrada en la propia ventana del espejo** (Vídeo, Audio, Ventana,
+Conexión, Control, Grabar, Detener espejo y Configuración), porque esta
+versión usa un `scrcpy.exe` compilado desde el código fuente de scrcpy
+con el menú dentro (`app/src/pantalla_menu.c`): no es una ventanita
+flotante, es parte de la ventana. En pantalla completa el menú se esconde
+solo y vuelve al salir. El otro sitio es el **clic derecho en el icono
+de la bandeja** (junto al reloj), que muestra el mismo menú. Los cambios
+se guardan y se aplican la próxima vez que inicies el espejo. Con doble
+clic en el icono vuelve a aparecer la ventana de configuración.
 
 ## Uso
 
@@ -102,13 +106,13 @@ usa el `.exe`.
 
 ![Menú de la bandeja con el espejo en marcha](screenshots/menu-bandeja.svg)
 
-![Barra de menú sobre la ventana del espejo](screenshots/menu-espejo.svg)
+![Menú integrado en la ventana del espejo](screenshots/menu-espejo.svg)
 
 Con el espejo en marcha, las mismas opciones (Vídeo, Audio, Ventana,
-Conexión, Control, Grabar, Detener espejo y Configuración) también están
-en una barra en la parte superior de la ventana del espejo: aparece al
-acercar el ratón a su borde superior y se esconde sola al alejarlo, para
-no tapar el juego. Al cerrar un menú, el teclado vuelve al espejo.
+Conexión, Control, Grabar, Detener espejo y Configuración) están en la
+barra de menú de la propia ventana del espejo: es parte de la ventana,
+está siempre visible y no tapa el juego. En pantalla completa se esconde
+sola y vuelve al salir.
 
 ## Comparación de rendimiento
 
@@ -151,13 +155,21 @@ en la misma red. La IP se guarda en el `.ini`.
 - `Pantalla Espejo.exe` — la app (configurador con menú + icono)
 - `PantallaEspejo.ico` / `logo-512.png` — el icono de la app
 - `Pantalla Espejo.bat` — preset directo en modo consola
-- `scrcpy.exe`, `adb.exe`, `scrcpy-server`, `SDL3.dll` y demás — scrcpy v5.0.1 oficial
+- `scrcpy.exe`, `adb.exe`, `scrcpy-server`, `SDL3.dll` y demás — scrcpy v5.0.1,
+  con `scrcpy.exe` compilado desde el código fuente con el menú integrado
+  en la ventana del espejo (`app/src/pantalla_menu.c`)
 - `scrcpy.png` — icono de la ventana del espejo (el logo de la app)
 - `Pantalla Espejo.ini` — se crea al guardar ajustes
 
 ## Cómo se construye
 
 - `launcher/PantallaEspejo.c` — la app con la barra de menú
+- `app/src/pantalla_menu.c` y `app/src/pantalla_menu.h` — el menú integrado
+  en la ventana del espejo (dentro de `scrcpy.exe`); `app/src/screen.c`
+  lo instala al crear la ventana y lo esconde en pantalla completa.
+  `scrcpy.exe` se compila para Windows con meson + MinGW
+  (`release/build_windows.sh`, dependencias SDL/FFmpeg/dav1d/libusb),
+  reutilizando el `scrcpy-server` oficial v5.0.1 sin cambios.
 - `launcher/PantallaEspejo-SFX.c` — stub autoextraíble del `.exe` único
 - `launcher/app.rc` — icono y datos de versión
 - `.github/workflows/poco-f6-pro.yml` — build en GitHub Actions (hay que
