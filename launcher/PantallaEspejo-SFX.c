@@ -3,19 +3,19 @@
  *
  * Self-extracting stub for the POCO F6 Pro build.
  *
- * The single-file PantallaEspejo-F6Pro.exe is built as:
- *   [this stub] + [PantallaEspejo-F6Pro-win64.zip] + [footer]
+ * The single-file "Pantalla Espejo.exe" is built as:
+ *   [this stub] + [Pantalla-Espejo-win64.zip] + [footer]
  * where the footer is: uint64 payload size (little endian) + "F6PROZIP".
  * (See launcher/build_sfx.py, which appends the ZIP and the footer.)
  *
  * On double-click the stub:
  *   1. Reads its own file, finds the appended ZIP by the footer.
  *   2. Writes it to a fresh folder per run under
- *      %TEMP%\PantallaEspejo-F6Pro\<pid>\  (a fixed folder would clash
+ *      %TEMP%\Pantalla Espejo\<pid>\  (a fixed folder would clash
  *      with files still locked by the adb server of a previous run,
  *      which is what made Expand-Archive fail with PermissionDenied).
  *   3. Extracts it with PowerShell Expand-Archive (built into Windows).
- *   4. Runs PantallaEspejo-F6Pro\PantallaEspejo-F6Pro.exe from there
+ *   4. Runs "Pantalla Espejo\Pantalla Espejo.exe" from there
  *      (the launcher, which starts scrcpy with the F6 Pro preset) and
  *      waits for it to finish.
  *
@@ -36,7 +36,7 @@
 
 #define MAGIC "F6PROZIP"
 #define MAGIC_LEN 8
-#define TITLE "Pantalla Espejo - POCO F6 Pro"
+#define TITLE "Pantalla Espejo"
 
 static void debug_log(const char *fmt, ...) {
     char path[MAX_PATH];
@@ -46,7 +46,7 @@ static void debug_log(const char *fmt, ...) {
     DWORD written = 0;
     if (GetTempPathA(sizeof(path), path) == 0) return;
     if (strlen(path) + 64 >= sizeof(path)) return;
-    strcat(path, "PantallaEspejo-POCOF6Pro-debug.log");
+    strcat(path, "Pantalla Espejo-debug.log");
     va_start(ap, fmt);
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
@@ -240,12 +240,12 @@ int main(void) {
         CloseHandle(h);
         fail("No pude encontrar la carpeta temporal de Windows.");
     }
-    if (snprintf(base_dir, sizeof(base_dir), "%sPantallaEspejo-F6Pro", temp_path) < 0 ||
+    if (snprintf(base_dir, sizeof(base_dir), "%sPantalla Espejo", temp_path) < 0 ||
         snprintf(work_dir, sizeof(work_dir), "%s\\%lu", base_dir, (unsigned long) pid) < 0 ||
         snprintf(zip_path, sizeof(zip_path), "%s\\paquete.zip", work_dir) < 0 ||
         snprintf(extract_dir, sizeof(extract_dir), "%s\\extraido", work_dir) < 0 ||
         snprintf(launcher_path, sizeof(launcher_path),
-                 "%s\\PantallaEspejo-POCOF6Pro\\PantallaEspejo-POCOF6Pro.exe", extract_dir) < 0) {
+                 "%s\\Pantalla Espejo\\Pantalla Espejo.exe", extract_dir) < 0) {
         CloseHandle(h);
         fail("Las rutas temporales son demasiado largas.");
     }
