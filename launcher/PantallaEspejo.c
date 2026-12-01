@@ -1,7 +1,7 @@
 /*
  * PantallaEspejo.c
  *
- * Pantalla Espejo 1.0 - Configurador con barra de menú para la versión
+ * Pantalla Espejo 1.2 - Configurador con barra de menú para la versión
  * POCO F6 Pro de pantalla-espejo (scrcpy v5.0.1).
  *
  * Es la app principal: una ventana con barra de menú (Archivo, Vídeo,
@@ -26,6 +26,17 @@
  * Ventana, Conexión, Control, Grabar, Iniciar/Detener, Salir), así que
  * las opciones se pueden cambiar sin abrir la ventana. Cuando el espejo
  * se cierra, la ventana de configuración vuelve a aparecer.
+ *
+ * El menú también vive DENTRO de la ventana del espejo: esta app usa un
+ * scrcpy.exe compilado desde su código fuente con el menú integrado
+ * (app/src/pantalla_menu.c), así que la barra es parte de la ventana del
+ * espejo, no una ventanita flotante. Cada opción del menú del espejo se
+ * reenvía a esta app con un mensaje de ventana registrado
+ * ("PantallaEspejoMenuCmd") y se aplica igual que si se hubiera elegido
+ * en la ventana de configuración o en la bandeja. El estado actual
+ * (resolución, fps, códec...) se pasa a scrcpy.exe con las variables de
+ * entorno PANTALLA_ESPEJO_HWND y PANTALLA_ESPEJO_STATE al arrancarlo.
+ * En pantalla completa el menú se esconde solo y vuelve al salir.
  *
  * El título de la ventana muestra el modelo del dispositivo conectado:
  * "Pantalla Espejo - POCO 23113RKC6G".
@@ -120,16 +131,11 @@ static int g_running;
 static char g_device_name[128];    /* p. ej. "POCO 23113RKC6G" */
 static char g_device_serial[64];
 
-/* Barra de menú sobre la ventana del espejo. */
-static HWND g_hToolbar;
-static HMENU g_hToolbarMenu;
-static char g_mirror_title[256];   /* título exacto de la ventana del espejo */
-static HWND g_hMirrorWnd;          /* ventana del espejo (de scrcpy) */
-static int g_toolbar_shown;
-static int g_toolbar_menu_open;
-static DWORD g_toolbar_last_seen;
-#define TOOLBAR_HEIGHT 26
-#define TOOLBAR_TIMER 1
+/* El menú del espejo ya no es una barra flotante: vive DENTRO de la
+   ventana del espejo (scrcpy compilado con app/src/pantalla_menu.c).
+   Esta app solo le pasa su HWND y el estado actual por entorno, y recibe
+   los comandos del menú con el mensaje registrado "PantallaEspejoMenuCmd". */
+static UINT g_uMsgMenuCmd;   /* id del mensaje registrado */
 
 /* Registro de diagnóstico en %TEMP%\Pantalla Espejo-debug.log.
    Si la app no abre, ese archivo dice hasta dónde llegó. */
@@ -286,16 +292,12 @@ static void check_menu(int id, int checked) {
     if (m) CheckMenuItem(m, id, MF_BYCOMMAND | (checked ? MF_CHECKED : MF_UNCHECKED));
     m = find_menu_with_item(g_hTrayMenu, id);
     if (m) CheckMenuItem(m, id, MF_BYCOMMAND | (checked ? MF_CHECKED : MF_UNCHECKED));
-    m = find_menu_with_item(g_hToolbarMenu, id);
-    if (m) CheckMenuItem(m, id, MF_BYCOMMAND | (checked ? MF_CHECKED : MF_UNCHECKED));
 }
 
 static void enable_menu(int id, int enabled) {
     HMENU m = find_menu_with_item(g_hMenu, id);
     if (m) EnableMenuItem(m, id, MF_BYCOMMAND | (enabled ? MF_ENABLED : MF_GRAYED));
     m = find_menu_with_item(g_hTrayMenu, id);
-    if (m) EnableMenuItem(m, id, MF_BYCOMMAND | (enabled ? MF_ENABLED : MF_GRAYED));
-    m = find_menu_with_item(g_hToolbarMenu, id);
     if (m) EnableMenuItem(m, id, MF_BYCOMMAND | (enabled ? MF_ENABLED : MF_GRAYED));
 }
 
@@ -568,137 +570,6 @@ static HMENU build_tray_menu(void) {
     return m;
 }
 
-/* ---------------- barra de menú sobre el espejo ---------------- */
-
-/* La ventana del espejo es de scrcpy y no trae menú propio. Esta barra es
-   una ventana nuestra (WS_EX_TOOLWINDOW: no sale en la barra de tareas ni
-   en Alt+Tab) pegada arriba de la ventana del espejo, con los mismos menús
-   que la ventana de configuración y la bandeja, más "Detener espejo" y
-   "Configuración". Aparece al acercar el ratón al borde superior de la
-   ventana del espejo y se esconde sola al alejarlo, para no tapar el juego. */
-
-static HMENU build_toolbar_menu(void) {
-    HMENU bar = CreateMenu();
-    AppendMenuA(bar, MF_POPUP, (UINT_PTR) build_video_menu(), "V\355deo");
-    AppendMenuA(bar, MF_POPUP, (UINT_PTR) build_audio_menu(), "Audio");
-    AppendMenuA(bar, MF_POPUP, (UINT_PTR) build_window_menu(), "Ventana");
-    AppendMenuA(bar, MF_POPUP, (UINT_PTR) build_conn_menu(), "Conexi\363n");
-    AppendMenuA(bar, MF_POPUP, (UINT_PTR) build_control_menu(), "Control");
-    AppendMenuA(bar, MF_POPUP, (UINT_PTR) build_record_menu(), "Grabar");
-    AppendMenuA(bar, MF_STRING, ID_STOP, "Detener espejo");
-    AppendMenuA(bar, MF_STRING, ID_SHOW_CONFIG, "Configuraci\363n");
-    return bar;
-}
-
-static LRESULT CALLBACK ToolbarProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    switch (msg) {
-    case WM_ENTERMENULOOP:
-        g_toolbar_menu_open = 1;
-        return 0;
-    case WM_COMMAND:
-        /* Reenviar el comando a la ventana principal, que ya sabe qué
-           hacer con cada opción (guardar, actualizar las marcas, registrar). */
-        PostMessageA(g_hwnd, WM_COMMAND, wp, lp);
-        return 0;
-    case WM_EXITMENULOOP:
-        g_toolbar_menu_open = 0;
-        /* Al cerrar el menú, el teclado vuelve a la ventana del espejo
-           para seguir controlando el juego. */
-        if (g_hMirrorWnd) SetForegroundWindow(g_hMirrorWnd);
-        return 0;
-    }
-    return DefWindowProcA(hwnd, msg, wp, lp);
-}
-
-static void toolbar_create(void) {
-    WNDCLASSA wc;
-    if (g_hToolbar) return;
-    memset(&wc, 0, sizeof(wc));
-    wc.lpfnWndProc = ToolbarProc;
-    wc.hInstance = GetModuleHandle(NULL);
-    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH) (COLOR_WINDOW + 1);
-    wc.lpszClassName = "PantallaEspejoToolbar";
-    RegisterClassA(&wc);
-    g_hToolbarMenu = build_toolbar_menu();
-    g_hToolbar = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-                                 "PantallaEspejoToolbar", "",
-                                 WS_POPUP, 0, 0, 100, TOOLBAR_HEIGHT,
-                                 NULL, g_hToolbarMenu, GetModuleHandle(NULL), NULL);
-    g_toolbar_shown = 0;
-    g_toolbar_menu_open = 0;
-    sync_menu();
-}
-
-static void toolbar_destroy(void) {
-    if (g_hwnd) KillTimer(g_hwnd, TOOLBAR_TIMER);
-    if (g_hToolbar) {
-        DestroyWindow(g_hToolbar);
-        g_hToolbar = NULL;
-        g_hToolbarMenu = NULL;
-        g_toolbar_shown = 0;
-        g_toolbar_menu_open = 0;
-    }
-    g_hMirrorWnd = NULL;
-}
-
-/* El temporizador (200 ms) sigue a la ventana del espejo. */
-static void toolbar_tick(void) {
-    RECT wr, cr;
-    POINT pt;
-    HWND fg;
-    DWORD now;
-
-    if (!g_running || !g_hToolbar) return;
-    if (!IsWindow(g_hMirrorWnd)) {
-        g_hMirrorWnd = FindWindowA(NULL, g_mirror_title);
-        if (!g_hMirrorWnd) {
-            if (g_toolbar_shown) { ShowWindow(g_hToolbar, SW_HIDE); g_toolbar_shown = 0; }
-            return;
-        }
-    }
-    if (IsIconic(g_hMirrorWnd)) {
-        if (g_toolbar_shown) { ShowWindow(g_hToolbar, SW_HIDE); g_toolbar_shown = 0; }
-        return;
-    }
-    fg = GetForegroundWindow();
-    if (fg != g_hMirrorWnd && fg != g_hToolbar) {
-        if (g_toolbar_shown) { ShowWindow(g_hToolbar, SW_HIDE); g_toolbar_shown = 0; }
-        return;
-    }
-    if (!GetWindowRect(g_hMirrorWnd, &wr)) return;
-    if (!GetClientRect(g_hMirrorWnd, &cr)) return;
-    MapWindowPoints(g_hMirrorWnd, NULL, (POINT *) &cr, 2);
-    GetCursorPos(&pt);
-    if (!g_toolbar_shown) {
-        /* Aparece al tocar el borde superior de la ventana del espejo
-           (su barra de título, o los 8 px de arriba a pantalla completa). */
-        if (pt.x >= wr.left && pt.x <= wr.right &&
-            pt.y >= wr.top && pt.y <= cr.top + 8) {
-            SetWindowPos(g_hToolbar, HWND_TOPMOST,
-                         cr.left, cr.top, cr.right - cr.left, TOOLBAR_HEIGHT,
-                         SWP_SHOWWINDOW);
-            g_toolbar_shown = 1;
-            g_toolbar_last_seen = GetTickCount();
-        }
-        return;
-    }
-    now = GetTickCount();
-    if (g_toolbar_menu_open ||
-        (pt.x >= cr.left && pt.x <= cr.right &&
-         pt.y >= cr.top && pt.y <= cr.top + TOOLBAR_HEIGHT + 4) ||
-        (pt.x >= wr.left && pt.x <= wr.right &&
-         pt.y >= wr.top && pt.y <= cr.top + 8)) {
-        g_toolbar_last_seen = now;
-        SetWindowPos(g_hToolbar, HWND_TOPMOST,
-                     cr.left, cr.top, cr.right - cr.left, TOOLBAR_HEIGHT,
-                     SWP_NOACTIVATE);
-    } else if (now - g_toolbar_last_seen > 1000) {
-        ShowWindow(g_hToolbar, SW_HIDE);
-        g_toolbar_shown = 0;
-    }
-}
-
 static void show_config_window(void) {
     ShowWindow(g_hwnd, SW_SHOWNORMAL);
     SetForegroundWindow(g_hwnd);
@@ -730,6 +601,22 @@ static DWORD WINAPI WaitThread(LPVOID param) {
     return 0;
 }
 
+/* Estado actual para el menú integrado del espejo (scrcpy lo lee de
+   PANTALLA_ESPEJO_STATE para poner las marcas del menú). */
+static void build_menu_state_env(char *buf, size_t size) {
+    snprintf(buf, size,
+             "res=%d;fps=%d;codec=%s;bitrate=%d;audio=%s;acodec=%s;"
+             "fs=%d;ontop=%d;borderless=%d;screenoff=%d;awake=%d;"
+             "wifi=%d;readonly=%d;record=%d",
+             g_s.resolution, g_s.fps, g_s.codec_h265 ? "h265" : "h264",
+             g_s.bitrate,
+             g_s.audio_mode == 0 ? "mirror" : g_s.audio_mode == 1 ? "dup" : "none",
+             g_s.audio_aac ? "aac" : "opus",
+             g_s.fullscreen, g_s.always_on_top, g_s.borderless,
+             g_s.turn_screen_off, g_s.stay_awake,
+             g_s.conn_wifi, g_s.readonly, g_s.record);
+}
+
 static void build_cmdline(char *cmdline, size_t size, char *rec_path, size_t rec_size) {
     char title[128];
     int off = 0;
@@ -742,7 +629,6 @@ static void build_cmdline(char *cmdline, size_t size, char *rec_path, size_t rec
         snprintf(title, sizeof(title), "Pantalla Espejo - POCO F6 Pro (%dp%d)",
                  g_s.resolution, g_s.fps);
     }
-    snprintf(g_mirror_title, sizeof(g_mirror_title), "%s", title);
 
     off += snprintf(cmdline + off, size - off, "\"%s\"", g_scrcpy_path);
     off += snprintf(cmdline + off, size - off, " --video-codec=%s", g_s.codec_h265 ? "h265" : "h264");
@@ -800,7 +686,6 @@ static void on_scrcpy_exit(DWORD code) {
     if (g_pi.hThread) { CloseHandle(g_pi.hThread); g_pi.hThread = NULL; }
     g_running = 0;
     tray_remove();
-    toolbar_destroy();
     snprintf(buf, sizeof(buf), "Espejo detenido (codigo %lu).", (unsigned long) code);
     log_line(buf);
     if (code != 0) {
@@ -859,6 +744,18 @@ static void start_scrcpy(void) {
     si.hStdInput = NULL;
     memset(&g_pi, 0, sizeof(g_pi));
 
+    /* El menú integrado del espejo necesita saber a quién avisar y en
+       qué estado está todo: se lo pasamos por entorno (el hijo lo hereda). */
+    {
+        char hwnd_buf[32];
+        char state_buf[256];
+        snprintf(hwnd_buf, sizeof(hwnd_buf), "%llu",
+                 (unsigned long long) (uintptr_t) g_hwnd);
+        build_menu_state_env(state_buf, sizeof(state_buf));
+        SetEnvironmentVariableA("PANTALLA_ESPEJO_HWND", hwnd_buf);
+        SetEnvironmentVariableA("PANTALLA_ESPEJO_STATE", state_buf);
+    }
+
     log_line("Iniciando espejo...");
     debug_log("APP: iniciando scrcpy: %s", cmdline);
     if (rec_path[0]) {
@@ -888,11 +785,8 @@ static void start_scrcpy(void) {
        bandeja del sistema; solo queda abierta la ventana del espejo. */
     ShowWindow(g_hwnd, SW_HIDE);
     tray_add();
-    toolbar_create();
-    SetTimer(g_hwnd, TOOLBAR_TIMER, 200, NULL);
     update_window_title();
-    log_line("Espejo en marcha. Clic derecho en el icono de la bandeja (junto al reloj) para abrir el men\372.");
-    log_line("Barra de men\372 en el espejo: acerca el rat\363n al borde superior de su ventana.");
+    log_line("Espejo en marcha. El men\372 est\341 en la ventana del espejo (V\355deo, Audio, Ventana, Conexi\363n, Control, Grabar) y en el icono de la bandeja.");
     sync_menu();
 }
 
@@ -1043,8 +937,9 @@ static void show_shortcuts(void) {
 
 static void show_about(void) {
     MessageBoxA(g_hwnd,
-        "Pantalla Espejo 1.1\n"
-        "Espejo de pantalla para POCO F6 Pro (1080p, 60 fps, audio espejo).\n\n"
+        "Pantalla Espejo 1.2\n"
+        "Espejo de pantalla para POCO F6 Pro (1080p, 60 fps, audio espejo).\n"
+        "El men\372 est\341 integrado en la ventana del espejo.\n\n"
         "Basado en scrcpy v5.0.1, de Romain Vimont y el equipo de Genymobile\n"
         "(licencia Apache 2.0). Gracias a su trabajo existe esta versi\363n:\n"
         "sin scrcpy no habr\355a Pantalla Espejo.\n\n"
@@ -1068,6 +963,13 @@ static void layout_controls(void) {
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    /* Comandos del menú integrado de la ventana del espejo: scrcpy los
+       reenvía con el mensaje registrado; se tratan igual que si se
+       hubieran elegido en esta ventana o en la bandeja. */
+    if (g_uMsgMenuCmd && msg == g_uMsgMenuCmd) {
+        PostMessageA(hwnd, WM_COMMAND, wp, 0);
+        return 0;
+    }
     switch (msg) {
     case WM_CREATE: {
         HWND hTitle, hSub;
@@ -1128,9 +1030,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_APP_EXIT:
         on_scrcpy_exit((DWORD) lp);
-        return 0;
-    case WM_TIMER:
-        if (wp == TOOLBAR_TIMER) toolbar_tick();
         return 0;
     case WM_APP_DEV: {
         char *msg = (char *) lp;
@@ -1263,6 +1162,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmd, int show) {
         wc.hIconSm = hIcon;
     }
     debug_log("APP: inicio");
+    g_uMsgMenuCmd = RegisterWindowMessageA("PantallaEspejoMenuCmd");
     if (!RegisterClassExA(&wc)) {
         char buf[256];
         snprintf(buf, sizeof(buf), "No pude registrar la ventana (codigo %lu).",
