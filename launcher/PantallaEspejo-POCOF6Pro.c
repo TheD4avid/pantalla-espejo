@@ -14,7 +14,16 @@
  * lanza con CREATE_NO_WINDOW, así que la única ventana que se ve es el
  * espejo. Los errores se muestran en la ventana y en el registro.
  *
- * Los ajustes se guardan en PantallaEspejo-POCOF6Pro.ini, junto al .exe.
+ * Los ajustes se guardan en %APPDATA%\PantallaEspejo-POCOF6Pro\
+ * PantallaEspejo-POCOF6Pro.ini (no junto al .exe: con el .exe único la
+ * carpeta es temporal y nueva en cada ejecución, así que ahí nada se
+ * guardaba de una vez a otra). Si existe un .ini viejo junto al .exe
+ * (del ZIP), se migra solo a %APPDATA% la primera vez.
+ *
+ * Al iniciar el espejo, la ventana de configuración se cierra y queda un
+ * icono en la bandeja del sistema (junto al reloj) con el menú para
+ * volver a abrir la configuración, detener el espejo o salir. Cuando el
+ * espejo se cierra, la ventana de configuración vuelve a aparecer.
  *
  * Compilar (MinGW-w64 / llvm-mingw):
  *   x86_64-w64-mingw32-windres launcher/app.rc -O coff -o launcher/app.res
@@ -36,6 +45,7 @@
 #include <stdarg.h>
 #include <windows.h>
 #include <shlobj.h>
+#include <shellapi.h>
 
 #define APP_NAME "PantallaEspejo-POCOF6Pro"
 #define APP_TITLE "PantallaEspejo-POCOF6Pro"
@@ -44,6 +54,7 @@
 #define WM_APP_LOG   (WM_APP + 1)
 #define WM_APP_EXIT  (WM_APP + 2)
 #define WM_APP_DEV   (WM_APP + 3)
+#define WM_APP_TRAY  (WM_APP + 4)
 
 /* Menu IDs */
 enum {
@@ -59,7 +70,7 @@ enum {
     ID_CONN_USB = 1400, ID_CONN_WIFI, ID_CONN_WIFI_IP, ID_CONN_FIND,
     ID_READONLY = 1500,
     ID_RECORD = 1600,
-    ID_SHORTCUTS = 1700, ID_ABOUT
+    ID_SHORTCUTS = 1700, ID_ABOUT, ID_SHOW_CONFIG = 1800
 };
 
 /* Control IDs */
@@ -94,8 +105,10 @@ static char g_ini_path[MAX_PATH];
 static char g_scrcpy_path[MAX_PATH];
 static char g_adb_path[MAX_PATH];
 static HWND g_hwnd, g_hLog, g_hStatus, g_hSummary, g_hBtnStart, g_hBtnStop;
-static HMENU g_hMenu;
+static HMENU g_hMenu, g_hTrayMenu;
 static HFONT g_hFontTitle, g_hFont;
+static NOTIFYICONDATAA g_nid;
+static int g_tray_added;
 static PROCESS_INFORMATION g_pi;
 static HANDLE g_hPipeRead, g_hPipeWrite, g_hReaderThread, g_hWaitThread;
 static int g_running;
@@ -261,6 +274,10 @@ static void sync_menu(void) {
     EnableMenuItem(g_hMenu, ID_STOP, MF_BYCOMMAND | (g_running ? MF_ENABLED : MF_GRAYED));
     check_menu(ID_AUTOSTART, g_s.autostart);
     EnableMenuItem(g_hMenu, ID_CONN_WIFI_IP, MF_BYCOMMAND | (g_s.conn_wifi ? MF_ENABLED : MF_GRAYED));
+    if (g_hTrayMenu) {
+        EnableMenuItem(g_hTrayMenu, ID_START, MF_BYCOMMAND | (g_running ? MF_GRAYED : MF_ENABLED));
+        EnableMenuItem(g_hTrayMenu, ID_STOP, MF_BYCOMMAND | (g_running ? MF_ENABLED : MF_GRAYED));
+    }
     EnableWindow(g_hBtnStart, !g_running);
     EnableWindow(g_hBtnStop, g_running);
 }
@@ -359,6 +376,45 @@ static int ask_wifi_ip(HWND parent) {
     return g_dlgOk;
 }
 
+/* ---------------- bandeja del sistema ---------------- */
+
+static void tray_add(void) {
+    if (g_tray_added) return;
+    memset(&g_nid, 0, sizeof(g_nid));
+    g_nid.cbSize = sizeof(g_nid);
+    g_nid.hWnd = g_hwnd;
+    g_nid.uID = 1;
+    g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    g_nid.uCallbackMessage = WM_APP_TRAY;
+    g_nid.hIcon = LoadIconA(GetModuleHandle(NULL), MAKEINTRESOURCEA(1));
+    if (!g_nid.hIcon) g_nid.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    snprintf(g_nid.szTip, sizeof(g_nid.szTip), "%s", APP_TITLE);
+    if (Shell_NotifyIconA(NIM_ADD, &g_nid)) {
+        g_tray_added = 1;
+    }
+}
+
+static void tray_remove(void) {
+    if (!g_tray_added) return;
+    Shell_NotifyIconA(NIM_DELETE, &g_nid);
+    g_tray_added = 0;
+}
+
+static HMENU build_tray_menu(void) {
+    HMENU m = CreatePopupMenu();
+    AppendMenuA(m, MF_STRING, ID_SHOW_CONFIG, "Mostrar configuraci\363n");
+    AppendMenuA(m, MF_STRING, ID_START, "Iniciar espejo");
+    AppendMenuA(m, MF_STRING, ID_STOP, "Detener espejo");
+    AppendMenuA(m, MF_SEPARATOR, 0, NULL);
+    AppendMenuA(m, MF_STRING, ID_EXIT, "Salir");
+    return m;
+}
+
+static void show_config_window(void) {
+    ShowWindow(g_hwnd, SW_SHOWNORMAL);
+    SetForegroundWindow(g_hwnd);
+}
+
 /* ---------------- scrcpy process ---------------- */
 
 static DWORD WINAPI LogReaderThread(LPVOID param) {
@@ -448,6 +504,7 @@ static void on_scrcpy_exit(DWORD code) {
     if (g_pi.hProcess) { CloseHandle(g_pi.hProcess); g_pi.hProcess = NULL; }
     if (g_pi.hThread) { CloseHandle(g_pi.hThread); g_pi.hThread = NULL; }
     g_running = 0;
+    tray_remove();
     snprintf(buf, sizeof(buf), "Espejo detenido (codigo %lu).", (unsigned long) code);
     log_line(buf);
     if (code != 0) {
@@ -459,6 +516,8 @@ static void on_scrcpy_exit(DWORD code) {
     }
     SetWindowTextA(g_hStatus, "Dispositivo: listo para iniciar.");
     sync_menu();
+    /* El espejo se cerró: la ventana de configuración vuelve a aparecer. */
+    show_config_window();
 }
 
 static void start_scrcpy(void) {
@@ -529,6 +588,11 @@ static void start_scrcpy(void) {
     g_hReaderThread = CreateThread(NULL, 0, LogReaderThread, NULL, 0, NULL);
     g_hWaitThread = CreateThread(NULL, 0, WaitThread, NULL, 0, NULL);
     SetWindowTextA(g_hStatus, "Dispositivo: espejo en marcha.");
+    /* La ventana de configuración se cierra y queda el icono en la
+       bandeja del sistema; solo queda abierta la ventana del espejo. */
+    ShowWindow(g_hwnd, SW_HIDE);
+    tray_add();
+    log_line("Espejo en marcha. La configuraci\363n qued\363 en la bandeja del sistema (icono junto al reloj).");
     sync_menu();
 }
 
@@ -778,10 +842,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             HANDLE h = CreateThread(NULL, 0, DevCheckThread, NULL, 0, NULL);
             if (h) CloseHandle(h);
         }
-        if (g_s.autostart) {
-            log_line("Inicio autom\341tico con la configuraci\363n guardada.");
-            start_scrcpy();
-        }
         return 0;
     }
     case WM_SIZE:
@@ -806,6 +866,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
+    case WM_APP_TRAY:
+        if (lp == WM_RBUTTONUP) {
+            POINT pt;
+            GetCursorPos(&pt);
+            SetForegroundWindow(hwnd);
+            if (!g_hTrayMenu) g_hTrayMenu = build_tray_menu();
+            sync_menu();
+            TrackPopupMenu(g_hTrayMenu, TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, NULL);
+        } else if (lp == WM_LBUTTONDBLCLK) {
+            show_config_window();
+        }
+        return 0;
     case WM_COMMAND: {
         int id = LOWORD(wp);
         if (id == IDC_BTN_START || id == ID_START) {
@@ -824,6 +896,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (id == IDC_BTN_STOP || id == ID_STOP) { stop_scrcpy(); return 0; }
         switch (id) {
         case ID_EXIT: DestroyWindow(hwnd); return 0;
+        case ID_SHOW_CONFIG: show_config_window(); return 0;
         case ID_AUTOSTART:
             g_s.autostart = !g_s.autostart;
             settings_save();
@@ -884,6 +957,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
+        tray_remove();
         settings_save();
         PostQuitMessage(0);
         return 0;
@@ -931,7 +1005,25 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmd, int show) {
     snprintf(g_exe_dir, sizeof(g_exe_dir), "%s", exe_path);
     slash = strrchr(g_exe_dir, '\\');
     if (slash) *slash = '\0';
-    snprintf(g_ini_path, sizeof(g_ini_path), "%s\\%s", g_exe_dir, INI_NAME);
+    /* La configuración vive en %APPDATA% (estable). Junto al .exe no sirve:
+       con el .exe único la carpeta es temporal y nueva en cada ejecución. */
+    {
+        char appdata[MAX_PATH];
+        char appdir[MAX_PATH];
+        char old_ini[MAX_PATH];
+        if (SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, appdata) == S_OK) {
+            snprintf(appdir, sizeof(appdir), "%s\\PantallaEspejo-POCOF6Pro", appdata);
+            CreateDirectoryA(appdir, NULL);
+            snprintf(g_ini_path, sizeof(g_ini_path), "%s\\%s", appdir, INI_NAME);
+            snprintf(old_ini, sizeof(old_ini), "%s\\%s", g_exe_dir, INI_NAME);
+            if (GetFileAttributesA(g_ini_path) == INVALID_FILE_ATTRIBUTES &&
+                GetFileAttributesA(old_ini) != INVALID_FILE_ATTRIBUTES) {
+                CopyFileA(old_ini, g_ini_path, FALSE);
+            }
+        } else {
+            snprintf(g_ini_path, sizeof(g_ini_path), "%s\\%s", g_exe_dir, INI_NAME);
+        }
+    }
     snprintf(g_scrcpy_path, sizeof(g_scrcpy_path), "%s\\scrcpy.exe", g_exe_dir);
     snprintf(g_adb_path, sizeof(g_adb_path), "%s\\adb.exe", g_exe_dir);
 
@@ -966,10 +1058,20 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmd, int show) {
     /* Show the window always: when the SFX stub (or anything else) starts
        this app with STARTF_USESHOWWINDOW/SW_HIDE, that value arrives here
        as nCmdShow, and ShowWindow(hwnd, nCmdShow) would leave the window
-       created but hidden, with the process running and no visible window. */
+       created but hidden, with the process running and no visible window.
+       Except when auto-starting: then the mirror starts at once and the
+       window stays hidden (only the tray icon remains). */
     (void) show;
-    ShowWindow(hwnd, SW_SHOWNORMAL);
+    if (g_s.autostart) {
+        ShowWindow(hwnd, SW_HIDE);
+    } else {
+        ShowWindow(hwnd, SW_SHOWNORMAL);
+    }
     UpdateWindow(hwnd);
+    if (g_s.autostart) {
+        log_line("Inicio autom\341tico con la configuraci\363n guardada.");
+        start_scrcpy();
+    }
 
     while (GetMessageA(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);
