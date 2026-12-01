@@ -66,6 +66,12 @@ El `.bat` (`PantallaEspejo-POCOF6Pro.bat`) es el mismo preset de antes en
 modo directo, pero siempre abre una ventana de comandos; para no verla,
 usa el `.exe`.
 
+## Capturas
+
+![Ventana principal](screenshots/ventana-principal.svg)
+
+![Menú Vídeo](screenshots/menu-video.svg)
+
 ## Antes de conectar
 
 En el POCO F6 Pro activa, en **Opciones de desarrollador**:
