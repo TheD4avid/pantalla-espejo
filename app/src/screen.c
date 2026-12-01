@@ -7,6 +7,7 @@
 #include "events.h"
 #include "icon.h"
 #include "options.h"
+#include "pantalla_menu.h"
 #include "util/log.h"
 #include "util/sdl.h"
 
@@ -613,6 +614,12 @@ sc_screen_init(struct sc_screen *screen,
         goto error_destroy_fps_counter;
     }
 
+#ifdef _WIN32
+    // Pantalla Espejo: menu bar integrated in the mirror window itself
+    // (not a floating toolbar). Non-fatal if it cannot be installed.
+    sc_pantalla_menu_install(screen->window);
+#endif
+
     screen->renderer = SDL_CreateRenderer(screen->window, NULL);
     if (!screen->renderer) {
         LOGE("Could not create renderer: %s", SDL_GetError());
@@ -1215,10 +1222,17 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
             LOGD("Switched to fullscreen mode");
             assert(screen->video);
+#ifdef _WIN32
+            // The menu bar would take space from the video in fullscreen
+            sc_pantalla_menu_set_visible(false);
+#endif
             return;
         case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
             LOGD("Switched to windowed mode");
             assert(screen->video);
+#ifdef _WIN32
+            sc_pantalla_menu_set_visible(true);
+#endif
             if (is_windowed(screen)) {
                 apply_pending_resize(screen);
                 sc_screen_render(screen, true);
