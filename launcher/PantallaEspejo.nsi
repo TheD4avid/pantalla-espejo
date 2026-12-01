@@ -1,6 +1,8 @@
-; Pantalla Espejo 1.1 - Instalador para Windows (NSIS 3)
-; Compila con:
-;   makensis -DSRCDIR="dist/package/Pantalla Espejo" -DICONFILE="assets/PantallaEspejo.ico" launcher/PantallaEspejo.nsi
+; Pantalla Espejo 1.2 - Instalador para Windows (NSIS 3)
+; Compila con (desde la raíz del staging):
+;   makensis -DSRCDIR="../dist/package/Pantalla Espejo" -DICONFILE="../assets/PantallaEspejo.ico" launcher/PantallaEspejo.nsi
+; (las rutas -D son relativas a la carpeta del script, launcher/, no al
+; directorio actual)
 ;
 ; Instala en C:\Program Files\Pantalla Espejo, crea accesos directos en el
 ; menú Inicio y en el escritorio, y registra el desinstalador en el Panel
@@ -8,7 +10,7 @@
 ; %APPDATA%\Pantalla Espejo\ y no se borra al desinstalar.
 
 !define APP_NAME "Pantalla Espejo"
-!define APP_VERSION "1.1"
+!define APP_VERSION "1.2"
 !define APP_PUBLISHER "TheD4avid"
 !define APP_URL "https://github.com/TheD4avid/pantalla-espejo/tree/poco-f6-pro"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pantalla Espejo"
@@ -21,7 +23,7 @@
 !endif
 
 Name "${APP_NAME} ${APP_VERSION}"
-OutFile "../dist/Pantalla Espejo-Setup-1.1.exe"
+OutFile "../dist/Pantalla Espejo-Setup-1.2.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "${UNINSTALL_KEY}" "InstallLocation"
 RequestExecutionLevel admin
