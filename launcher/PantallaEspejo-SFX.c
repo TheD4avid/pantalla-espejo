@@ -151,6 +151,33 @@ static int run_hidden(const char *cmdline) {
     return (int) code;
 }
 
+/* Like run_hidden, but the child is a windowed app (the configurator) that
+   must be VISIBLE. A hidden wShowWindow would reach the child's WinMain
+   as nCmdShow=SW_HIDE, and ShowWindow(hwnd, nCmdShow) would hide its
+   window even though the process is running. CREATE_NO_WINDOW still
+   applies, so no console window appears. */
+static int run_shown(const char *cmdline) {
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    DWORD code = 0;
+
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_SHOWNORMAL;
+    memset(&pi, 0, sizeof(pi));
+
+    if (!CreateProcessA(NULL, (char *) cmdline, NULL, NULL, TRUE, CREATE_NO_WINDOW,
+                        NULL, NULL, &si, &pi)) {
+        return -1;
+    }
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    return (int) code;
+}
+
 int main(void) {
     char exe_path[MAX_PATH];
     char temp_path[MAX_PATH];
@@ -290,7 +317,7 @@ int main(void) {
         fail("La ruta del lanzador es demasiado larga.");
     }
     {
-        int code = run_hidden(cmdline);
+        int code = run_shown(cmdline);
         debug_log("SFX: lanzador termino con codigo %d", code);
         if (code != 0) {
             snprintf(detail, sizeof(detail),
