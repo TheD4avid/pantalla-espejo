@@ -1,3 +1,8 @@
+> **Agradecimiento:** esta rama existe gracias a **Romain Vimont** y al equipo
+> de **Genymobile**, que crearon scrcpy. Sin su trabajo, estos cambios no
+> existirían: Pantalla Espejo es scrcpy con una app propia encima (menú,
+> icono y preset para el POCO F6 Pro).
+>
 > [!WARNING]
 > **This GitHub repo (<https://github.com/Genymobile/scrcpy>) is the only official
 source for the project. Do not download releases from random websites, even if
@@ -20,18 +25,21 @@ installed on the device. It works on _Linux_, _Windows_, and _macOS_.
 
 ![screenshot](assets/screenshot-debian-600.jpg)
 
-## Versión POCO F6 Pro (esta rama)
+## Pantalla Espejo 1.0 (versión POCO F6 Pro, esta rama)
 
 > Esta rama (`poco-f6-pro`) añade una versión propia para el **POCO F6 Pro** en
-> Windows: una app con barra de menú, icono propio y un preset optimizado
-> (1080p, 60 fps, audio espejo), en un solo `.exe` autoextraíble y sin
-> ventana de consola.
+> Windows: **Pantalla Espejo 1.0**, una app con barra de menú, icono propio y
+> un preset optimizado (1080p, 60 fps, audio espejo), en un solo `.exe`
+> autoextraíble y sin ventana de consola. El título de la ventana muestra el
+> modelo del teléfono conectado, y mientras el espejo corre el menú completo
+> está en el icono de la bandeja del sistema (clic derecho).
 >
 > Todo está en [poco-f6-pro/README.md](poco-f6-pro/README.md): descargas,
 > opciones del menú, conexión USB y WiFi, y cómo se construye.
 >
-> ![Ventana principal de PantallaEspejo-POCOF6Pro](poco-f6-pro/screenshots/ventana-principal.svg)
-> ![Menú Vídeo de PantallaEspejo-POCOF6Pro](poco-f6-pro/screenshots/menu-video.svg)
+> ![Ventana principal de Pantalla Espejo](poco-f6-pro/screenshots/ventana-principal.svg)
+> ![Menú Vídeo de Pantalla Espejo](poco-f6-pro/screenshots/menu-video.svg)
+> ![Menú de la bandeja de Pantalla Espejo](poco-f6-pro/screenshots/menu-bandeja.svg)
 
 It focuses on:
 
