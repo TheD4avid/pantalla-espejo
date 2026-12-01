@@ -26,7 +26,9 @@ ventana de consola.
 | Grabar | Grabar la sesión en MP4 (se guarda en la carpeta Vídeos) |
 | Ayuda | Atajos de teclado, Acerca de |
 
-Los ajustes se guardan solos en `PantallaEspejo-POCOF6Pro.ini`, junto al `.exe`,
+Los ajustes se guardan solos en `%APPDATA%\PantallaEspejo-POCOF6Pro\PantallaEspejo-POCOF6Pro.ini`
+(en tu carpeta de usuario, no junto al `.exe`: con el `.exe` único la carpeta
+es temporal y nueva en cada ejecución, así que ahí nada se guardaba),
 así que la próxima vez arranca con lo que elegiste. El registro de la ventana
 muestra lo que pasa (por ejemplo, si no detecta el teléfono).
 
@@ -34,11 +36,13 @@ muestra lo que pasa (por ejemplo, si no detecta el teléfono).
 
 La primera vez que abres la app, elige las opciones y pulsa **Iniciar espejo**:
 esa configuración queda guardada. A partir de ahí, cada vez que abras la app
-el espejo **inicia solo** con lo guardado, sin tener que elegir nada. La
-ventana de la app se queda abierta mientras el espejo está en marcha, con la
-barra de menú para cambiar algo si hace falta (los cambios se aplican al
-volver a iniciar el espejo). Si prefieres que no inicie solo, quita la marca
-en **Archivo > Iniciar espejo automáticamente al abrir**.
+el espejo **inicia solo** con lo guardado, sin tener que elegir nada. Al
+iniciar el espejo, la ventana de la app **se cierra** y solo queda la ventana
+del espejo, con un icono de la app en la bandeja del sistema (junto al reloj)
+para volver a abrir la configuración, detener el espejo o salir. Cuando el
+espejo se cierra, la ventana de configuración vuelve a aparecer. Si prefieres
+que no inicie solo, quita la marca en **Archivo > Iniciar espejo
+automáticamente al abrir**.
 
 ## Uso
 
