@@ -20,6 +20,13 @@
  *   x86_64-w64-mingw32-windres launcher/app.rc -O coff -o launcher/app.res
  *   x86_64-w64-mingw32-gcc -O2 -s -mwindows -o PantallaEspejo-POCOF6Pro.exe launcher/PantallaEspejo-POCOF6Pro.c launcher/app.res
  *
+ * Acentos: el código fuente está en UTF-8, pero las APIs ANSI de Windows
+ * esperan Windows-1252 (el español de Windows); si los literales llevaran
+ * los acentos en UTF-8, saldrían como "VÃ­deo". Por eso los acentos dentro
+ * de los literales van como escapes \xNN con el byte Windows-1252
+ * (por ejemplo "V\xEDdeo"). Los comentarios sí pueden llevar acentos.
+ * (clang no acepta -fexec-charset=windows-1252, por eso se hace así.)
+ *
  * Icono: launcher/app.rc referencia assets/PantallaEspejo-POCOF6Pro.ico.
  */
 
@@ -40,7 +47,7 @@
 
 /* Menu IDs */
 enum {
-    ID_START = 1001, ID_STOP, ID_EXIT,
+    ID_START = 1001, ID_STOP, ID_EXIT, ID_AUTOSTART,
     ID_RES_1080 = 1100, ID_RES_720, ID_RES_1440,
     ID_FPS_60 = 1120, ID_FPS_30,
     ID_CODEC_H264 = 1140, ID_CODEC_H265,
@@ -77,6 +84,8 @@ typedef struct {
     char wifi_ip[64];
     int readonly;
     int record;
+    int autostart;       /* 1 = iniciar el espejo solo al abrir la app */
+    int configured;      /* 1 = el usuario ya configuró una vez */
 } Settings;
 
 static Settings g_s;
@@ -143,6 +152,8 @@ static void settings_load(void) {
     GetPrivateProfileStringA("PantallaEspejo", "WifiIp", "", g_s.wifi_ip, sizeof(g_s.wifi_ip), g_ini_path);
     g_s.readonly = GetPrivateProfileIntA("PantallaEspejo", "ReadOnly", 0, g_ini_path);
     g_s.record = GetPrivateProfileIntA("PantallaEspejo", "Record", 0, g_ini_path);
+    g_s.autostart = GetPrivateProfileIntA("PantallaEspejo", "AutoStart", 0, g_ini_path);
+    g_s.configured = GetPrivateProfileIntA("PantallaEspejo", "Configured", 0, g_ini_path);
     if (g_s.resolution != 1080 && g_s.resolution != 720 && g_s.resolution != 1440) g_s.resolution = 1080;
     if (g_s.fps != 60 && g_s.fps != 30) g_s.fps = 60;
     if (g_s.bitrate != 8 && g_s.bitrate != 12 && g_s.bitrate != 16) g_s.bitrate = 12;
@@ -180,6 +191,10 @@ static void settings_save(void) {
     WritePrivateProfileStringA("PantallaEspejo", "ReadOnly", buf, g_ini_path);
     snprintf(buf, sizeof(buf), "%d", g_s.record);
     WritePrivateProfileStringA("PantallaEspejo", "Record", buf, g_ini_path);
+    snprintf(buf, sizeof(buf), "%d", g_s.autostart);
+    WritePrivateProfileStringA("PantallaEspejo", "AutoStart", buf, g_ini_path);
+    snprintf(buf, sizeof(buf), "%d", g_s.configured);
+    WritePrivateProfileStringA("PantallaEspejo", "Configured", buf, g_ini_path);
 }
 
 static int res_max_size(void) {
@@ -244,6 +259,7 @@ static void sync_menu(void) {
     check_menu(ID_RECORD, g_s.record);
     EnableMenuItem(g_hMenu, ID_START, MF_BYCOMMAND | (g_running ? MF_GRAYED : MF_ENABLED));
     EnableMenuItem(g_hMenu, ID_STOP, MF_BYCOMMAND | (g_running ? MF_ENABLED : MF_GRAYED));
+    check_menu(ID_AUTOSTART, g_s.autostart);
     EnableMenuItem(g_hMenu, ID_CONN_WIFI_IP, MF_BYCOMMAND | (g_s.conn_wifi ? MF_ENABLED : MF_GRAYED));
     EnableWindow(g_hBtnStart, !g_running);
     EnableWindow(g_hBtnStop, g_running);
@@ -255,13 +271,13 @@ static void update_summary(void) {
         g_s.audio_mode == 0 ? "Audio espejo a PC" :
         g_s.audio_mode == 1 ? "Audio tambien en telefono" : "Sin audio";
     snprintf(buf, sizeof(buf),
-             "Ajustes: %dp · %d fps · %s · %d Mbps · %s (%s) · %s%s",
+             "Ajustes: %dp \267 %d fps \267 %s \267 %d Mbps \267 %s (%s) \267 %s%s",
              g_s.resolution, g_s.fps,
              g_s.codec_h265 ? "H.265" : "H.264",
              g_s.bitrate, audio,
              g_s.audio_aac ? "AAC" : "Opus",
              g_s.conn_wifi ? "WiFi" : "USB",
-             g_s.record ? " · Grabando" : "");
+             g_s.record ? " \267 Grabando" : "");
     SetWindowTextA(g_hSummary, buf);
 }
 
@@ -601,6 +617,7 @@ static HMENU build_menu(void) {
     m = CreatePopupMenu();
     AppendMenuA(m, MF_STRING, ID_START, "Iniciar espejo");
     AppendMenuA(m, MF_STRING, ID_STOP, "Detener espejo");
+    AppendMenuA(m, MF_STRING, ID_AUTOSTART, "Iniciar espejo autom\341ticamente al abrir");
     AppendMenuA(m, MF_SEPARATOR, 0, NULL);
     AppendMenuA(m, MF_STRING, ID_EXIT, "Salir");
     AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Archivo");
@@ -611,7 +628,7 @@ static HMENU build_menu(void) {
         AppendMenuA(sub, MF_STRING, ID_RES_1080, "1080p (recomendado)");
         AppendMenuA(sub, MF_STRING, ID_RES_720, "720p");
         AppendMenuA(sub, MF_STRING, ID_RES_1440, "1440p (nativa)");
-        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "Resolución");
+        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "Resoluci\363n");
         sub = CreatePopupMenu();
         AppendMenuA(sub, MF_STRING, ID_FPS_60, "60 fps");
         AppendMenuA(sub, MF_STRING, ID_FPS_30, "30 fps");
@@ -619,26 +636,26 @@ static HMENU build_menu(void) {
         sub = CreatePopupMenu();
         AppendMenuA(sub, MF_STRING, ID_CODEC_H264, "H.264 (menor latencia)");
         AppendMenuA(sub, MF_STRING, ID_CODEC_H265, "H.265 (mas calidad por bit)");
-        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "Códec de vídeo");
+        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "C\363dec de v\355deo");
         sub = CreatePopupMenu();
         AppendMenuA(sub, MF_STRING, ID_BITRATE_8, "8 Mbps");
         AppendMenuA(sub, MF_STRING, ID_BITRATE_12, "12 Mbps (recomendado)");
         AppendMenuA(sub, MF_STRING, ID_BITRATE_16, "16 Mbps");
-        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "Bitrate de vídeo");
+        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "Bitrate de v\355deo");
     }
-    AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Vídeo");
+    AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "V\355deo");
 
     m = CreatePopupMenu();
     {
         HMENU sub = CreatePopupMenu();
         AppendMenuA(sub, MF_STRING, ID_AUDIO_MIRROR, "Espejo a la PC (recomendado)");
-        AppendMenuA(sub, MF_STRING, ID_AUDIO_DUP, "También en el teléfono");
+        AppendMenuA(sub, MF_STRING, ID_AUDIO_DUP, "Tambi\351n en el tel\351fono");
         AppendMenuA(sub, MF_STRING, ID_AUDIO_NONE, "Sin audio");
         AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "Modo de audio");
         sub = CreatePopupMenu();
         AppendMenuA(sub, MF_STRING, ID_ACODEC_OPUS, "Opus");
         AppendMenuA(sub, MF_STRING, ID_ACODEC_AAC, "AAC");
-        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "Códec de audio");
+        AppendMenuA(m, MF_POPUP, (UINT_PTR) sub, "C\363dec de audio");
     }
     AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Audio");
 
@@ -646,7 +663,7 @@ static HMENU build_menu(void) {
     AppendMenuA(m, MF_STRING, ID_FULLSCREEN, "Pantalla completa");
     AppendMenuA(m, MF_STRING, ID_ALWAYSONTOP, "Siempre encima");
     AppendMenuA(m, MF_STRING, ID_BORDERLESS, "Sin bordes");
-    AppendMenuA(m, MF_STRING, ID_TURNSCREENOFF, "Apagar pantalla del teléfono");
+    AppendMenuA(m, MF_STRING, ID_TURNSCREENOFF, "Apagar pantalla del tel\351fono");
     AppendMenuA(m, MF_STRING, ID_STAYAWAKE, "Mantener despierto");
     AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Ventana");
 
@@ -656,14 +673,14 @@ static HMENU build_menu(void) {
     AppendMenuA(m, MF_SEPARATOR, 0, NULL);
     AppendMenuA(m, MF_STRING, ID_CONN_WIFI_IP, "Configurar IP WiFi...");
     AppendMenuA(m, MF_STRING, ID_CONN_FIND, "Buscar dispositivo");
-    AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Conexión");
+    AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Conexi\363n");
 
     m = CreatePopupMenu();
     AppendMenuA(m, MF_STRING, ID_READONLY, "Solo lectura (sin control)");
     AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Control");
 
     m = CreatePopupMenu();
-    AppendMenuA(m, MF_STRING, ID_RECORD, "Grabar sesión en MP4");
+    AppendMenuA(m, MF_STRING, ID_RECORD, "Grabar sesi\363n en MP4");
     AppendMenuA(menu, MF_POPUP, (UINT_PTR) m, "Grabar");
 
     m = CreatePopupMenu();
@@ -679,14 +696,14 @@ static void show_shortcuts(void) {
         "Atajos en la ventana del espejo (MOD = Alt izquierdo):\n\n"
         "MOD + F  Pantalla completa\n"
         "MOD + Q  Salir del espejo\n"
-        "MOD + H  Inicio  ·  MOD + B  Atrás\n"
+        "MOD + H  Inicio  \267  MOD + B  Atr\341s\n"
         "MOD + S  Aplicaciones recientes\n"
-        "MOD + O  Apagar pantalla del teléfono\n"
-        "MOD + R  Girar pantalla del teléfono\n"
+        "MOD + O  Apagar pantalla del tel\351fono\n"
+        "MOD + R  Girar pantalla del tel\351fono\n"
         "MOD + N  Panel de notificaciones\n"
         "MOD + Flechas  Subir/bajar volumen\n"
-        "MOD + G  Ventana a tamaño 1:1\n"
-        "Clic derecho  Atrás  ·  Clic central  Inicio\n"
+        "MOD + G  Ventana a tama\361o 1:1\n"
+        "Clic derecho  Atr\341s  \267  Clic central  Inicio\n"
         "Ctrl + clic y arrastrar  Pellizcar para zoom",
         "Atajos de teclado", MB_OK | MB_ICONINFORMATION);
 }
@@ -696,7 +713,7 @@ static void show_about(void) {
         "PantallaEspejo-POCOF6Pro\n"
         "Espejo de pantalla para POCO F6 Pro (1080p, 60 fps, audio espejo).\n\n"
         "Basado en scrcpy v5.0.1 (Genymobile), licencia Apache 2.0.\n"
-        "El POCO F6 Pro es de Xiaomi. Esta app no está afiliada a Xiaomi ni a Genymobile.",
+        "El POCO F6 Pro es de Xiaomi. Esta app no est\341 afiliada a Xiaomi ni a Genymobile.",
         "Acerca de", MB_OK | MB_ICONINFORMATION);
 }
 
@@ -724,7 +741,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                                  12, 12, 500, 30, hwnd, NULL, GetModuleHandle(NULL), NULL);
         SendMessageA(hTitle, WM_SETFONT, (WPARAM) g_hFontTitle, TRUE);
         hSub = CreateWindowExA(0, "STATIC",
-                               "POCO F6 Pro  ·  Espejo por USB o WiFi  ·  Elige las opciones en la barra de menú",
+                               "POCO F6 Pro  \267  Espejo por USB o WiFi  \267  Elige las opciones en la barra de men\372",
                                WS_CHILD | WS_VISIBLE,
                                14, 44, 560, 18, hwnd, NULL, GetModuleHandle(NULL), NULL);
         SendMessageA(hSub, WM_SETFONT, (WPARAM) g_hFont, TRUE);
@@ -755,11 +772,15 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         update_summary();
         sync_menu();
         log_line("PantallaEspejo-POCOF6Pro lista.");
-        log_line("Conecta el POCO F6 Pro por USB, con la depuración USB activada, y pulsa Iniciar espejo.");
+        log_line("Conecta el POCO F6 Pro por USB, con la depuraci\363n USB activada, y pulsa Iniciar espejo.");
         debug_log("APP: ventana principal lista");
         {
             HANDLE h = CreateThread(NULL, 0, DevCheckThread, NULL, 0, NULL);
             if (h) CloseHandle(h);
+        }
+        if (g_s.autostart) {
+            log_line("Inicio autom\341tico con la configuraci\363n guardada.");
+            start_scrcpy();
         }
         return 0;
     }
@@ -787,10 +808,30 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_COMMAND: {
         int id = LOWORD(wp);
-        if (id == IDC_BTN_START || id == ID_START) { start_scrcpy(); return 0; }
+        if (id == IDC_BTN_START || id == ID_START) {
+            /* Primera vez: guardar la configuración y activar el inicio
+               automático, así las próximas veces el espejo arranca solo. */
+            if (!g_s.configured) {
+                g_s.configured = 1;
+                g_s.autostart = 1;
+                settings_save();
+                sync_menu();
+                log_line("Configuraci\363n guardada: la pr\363xima vez el espejo iniciar\341 solo al abrir la app (se puede quitar en Archivo).");
+            }
+            start_scrcpy();
+            return 0;
+        }
         if (id == IDC_BTN_STOP || id == ID_STOP) { stop_scrcpy(); return 0; }
         switch (id) {
         case ID_EXIT: DestroyWindow(hwnd); return 0;
+        case ID_AUTOSTART:
+            g_s.autostart = !g_s.autostart;
+            settings_save();
+            sync_menu();
+            log_line(g_s.autostart
+                     ? "Inicio autom\341tico activado: el espejo iniciar\341 solo al abrir la app."
+                     : "Inicio autom\341tico desactivado: la app abrir\341 la ventana sin iniciar el espejo.");
+            return 0;
         case ID_RES_1080: g_s.resolution = 1080; break;
         case ID_RES_720: g_s.resolution = 720; break;
         case ID_RES_1440: g_s.resolution = 1440; break;
@@ -833,6 +874,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         settings_save();
         update_summary();
         sync_menu();
+        if (g_running) {
+            log_line("Cambio guardado. Se aplicar\341 al volver a iniciar el espejo.");
+        }
         return 0;
     }
     case WM_CLOSE:
