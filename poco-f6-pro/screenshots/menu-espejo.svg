@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+<defs><filter id="sh" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000000" flood-opacity="0.35"/></filter></defs>
+<rect x="0" y="0" width="640" height="420" fill="#8a4b8f"/>
+<g filter="url(#sh)"><rect x="60" y="40" width="520" height="300" rx="8" fill="#1a1a1a" stroke="#555555" stroke-width="1"/></g>
+<text x="76" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#ffffff">Pantalla Espejo - POCO 23113RKC6G (1440p60)</text>
+<rect x="60" y="76" width="520" height="26" fill="#f0f0f0"/>
+<text x="74" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Vídeo</text>
+<text x="122" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Audio</text>
+<text x="168" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Ventana</text>
+<text x="226" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Conexión</text>
+<text x="290" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Control</text>
+<text x="342" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Grabar</text>
+<text x="394" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Detener espejo</text>
+<text x="492" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#000000">Configuración</text>
+<rect x="76" y="110" width="488" height="214" fill="#0a0a2e"/>
+<text x="320" y="220" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#8a8ac8" text-anchor="middle">Pantalla del POCO F6 Pro</text>
+<text x="320" y="376" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#ffffff" text-anchor="middle">La barra aparece al acercar el ratón al borde superior del espejo</text>
+</svg>
