@@ -25,7 +25,12 @@
  * Errors are reported with a message box.
  *
  * Compile (MinGW-w64 / llvm-mingw):
- *   x86_64-w64-mingw32-gcc -O2 -s -mwindows -o PantallaEspejo-SFX.exe PantallaEspejo-SFX.c
+ *   x86_64-w64-mingw32-windres launcher/app.rc -O coff -o launcher/app.res
+ *   x86_64-w64-mingw32-gcc -O2 -s -mwindows -o PantallaEspejo-SFX.exe PantallaEspejo-SFX.c launcher/app.res
+ *
+ * El stub lleva el mismo recurso (app.res) que la app: sin el, el .exe
+ * unico mostraria en el Explorador el icono generico de Windows en vez
+ * del logo de Pantalla Espejo.
  */
 
 #include <stdio.h>
