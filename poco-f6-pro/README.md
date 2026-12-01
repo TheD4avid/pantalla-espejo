@@ -1,7 +1,8 @@
 # Pantalla Espejo — POCO F6 Pro
 
 Versión propia de scrcpy v5.0.1, optimizada para el **POCO F6 Pro** en Windows.
-No hay que escribir comandos: haz doble clic en **`PantallaEspejo-F6Pro.exe`**.
+No hay que escribir comandos: haz doble clic en **`PantallaEspejo-F6Pro.exe`**
+y se abre solo la ventana del espejo, sin ninguna ventana de consola.
 
 ## Qué hace el preset
 
@@ -75,7 +76,11 @@ artefactos, el bitrate es lo primero que se puede subir, no la resolución.
 
 Descarga **`PantallaEspejo-F6Pro.exe`** (un solo archivo, ~11 MB) y haz
 doble clic. Es autoextraíble: descomprime todo en una carpeta temporal
-de Windows y arranca el espejo solo. No hay que descomprimir nada a mano.
+nueva en cada ejecución (así nunca choca con archivos bloqueados por el
+servidor adb de una sesión anterior) y arranca el espejo solo. No hay que
+descomprimir nada a mano y **no se abre ninguna ventana de consola**:
+solo la ventana del espejo. Si algo falla, verás un cuadro de mensaje
+con el error.
 
 ### Desde el ZIP
 
