@@ -31,13 +31,34 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 #include <windows.h>
 
 #define MAGIC "F6PROZIP"
 #define MAGIC_LEN 8
 #define TITLE "Pantalla Espejo - POCO F6 Pro"
 
+static void debug_log(const char *fmt, ...) {
+    char path[MAX_PATH];
+    char buf[1024];
+    va_list ap;
+    HANDLE h;
+    DWORD written = 0;
+    if (GetTempPathA(sizeof(path), path) == 0) return;
+    if (strlen(path) + 64 >= sizeof(path)) return;
+    strcat(path, "PantallaEspejo-POCOF6Pro-debug.log");
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    WriteFile(h, buf, (DWORD) strlen(buf), &written, NULL);
+    WriteFile(h, "\r\n", 2, &written, NULL);
+    CloseHandle(h);
+}
+
 static void fail(const char *msg) {
+    debug_log("FALLO: %s", msg);
     MessageBoxA(NULL, msg, TITLE, MB_OK | MB_ICONERROR);
     exit(1);
 }
@@ -149,6 +170,7 @@ int main(void) {
     int i;
 
     pid = GetCurrentProcessId();
+    debug_log("SFX: inicio, pid=%lu", (unsigned long) pid);
 
     if (GetModuleFileNameA(NULL, exe_path, sizeof(exe_path)) == 0) {
         fail("No pude saber donde esta este .exe.");
@@ -185,6 +207,7 @@ int main(void) {
         CloseHandle(h);
         fail("El tamano del paquete dentro del .exe no es valido.");
     }
+    debug_log("SFX: paquete localizado, %llu bytes", payload_size);
 
     if (GetTempPathA(sizeof(temp_path), temp_path) == 0) {
         CloseHandle(h);
@@ -241,6 +264,7 @@ int main(void) {
         CloseHandle(out);
     }
     CloseHandle(h);
+    debug_log("SFX: ZIP escrito en %s", zip_path);
 
     /* Extract with PowerShell (built into Windows, no extra tools). */
     if (snprintf(cmdline, sizeof(cmdline),
@@ -253,6 +277,7 @@ int main(void) {
         fail("No pude descomprimir el paquete. Prueba a ejecutar este .exe "
              "como administrador o usa el ZIP.");
     }
+    debug_log("SFX: extraccion correcta en %s", extract_dir);
 
     if (GetFileAttributesA(launcher_path) == INVALID_FILE_ATTRIBUTES) {
         snprintf(detail, sizeof(detail),
@@ -266,6 +291,7 @@ int main(void) {
     }
     {
         int code = run_hidden(cmdline);
+        debug_log("SFX: lanzador termino con codigo %d", code);
         if (code != 0) {
             snprintf(detail, sizeof(detail),
                      "El espejo termino con codigo %d.\n\n"
