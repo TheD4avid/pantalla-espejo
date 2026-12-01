@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 #include <windows.h>
 #include <shlobj.h>
 
@@ -89,6 +90,27 @@ static HFONT g_hFontTitle, g_hFont;
 static PROCESS_INFORMATION g_pi;
 static HANDLE g_hPipeRead, g_hPipeWrite, g_hReaderThread, g_hWaitThread;
 static int g_running;
+
+/* Registro de diagnóstico en %TEMP%\PantallaEspejo-POCOF6Pro-debug.log.
+   Si la app no abre, ese archivo dice hasta dónde llegó. */
+static void debug_log(const char *fmt, ...) {
+    char path[MAX_PATH];
+    char buf[1024];
+    va_list ap;
+    HANDLE h;
+    DWORD written = 0;
+    if (GetTempPathA(sizeof(path), path) == 0) return;
+    if (strlen(path) + 64 >= sizeof(path)) return;
+    strcat(path, "PantallaEspejo-POCOF6Pro-debug.log");
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    WriteFile(h, buf, (DWORD) strlen(buf), &written, NULL);
+    WriteFile(h, "\r\n", 2, &written, NULL);
+    CloseHandle(h);
+}
 
 /* ---------------- settings ---------------- */
 
@@ -467,6 +489,7 @@ static void start_scrcpy(void) {
     memset(&g_pi, 0, sizeof(g_pi));
 
     log_line("Iniciando espejo...");
+    debug_log("APP: iniciando scrcpy: %s", cmdline);
     if (rec_path[0]) {
         snprintf(buf, sizeof(buf), "Grabando en: %s", rec_path);
         log_line(buf);
@@ -733,6 +756,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         sync_menu();
         log_line("PantallaEspejo-POCOF6Pro lista.");
         log_line("Conecta el POCO F6 Pro por USB, con la depuración USB activada, y pulsa Iniciar espejo.");
+        debug_log("APP: ventana principal lista");
         {
             HANDLE h = CreateThread(NULL, 0, DevCheckThread, NULL, 0, NULL);
             if (h) CloseHandle(h);
@@ -845,7 +869,16 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmd, int show) {
         wc.hIcon = hIcon;
         wc.hIconSm = hIcon;
     }
-    RegisterClassExA(&wc);
+    debug_log("APP: inicio");
+    if (!RegisterClassExA(&wc)) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "No pude registrar la ventana (codigo %lu).",
+                 (unsigned long) GetLastError());
+        debug_log("APP: %s", buf);
+        MessageBoxA(NULL, buf, APP_TITLE, MB_OK | MB_ICONERROR);
+        return 1;
+    }
+    debug_log("APP: clase registrada");
 
     if (GetModuleFileNameA(NULL, exe_path, sizeof(exe_path)) == 0) {
         MessageBoxA(NULL, "No pude saber donde esta este .exe.", APP_TITLE, MB_OK | MB_ICONERROR);
@@ -872,7 +905,15 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmd, int show) {
                            WS_OVERLAPPEDWINDOW,
                            CW_USEDEFAULT, CW_USEDEFAULT, 620, 500,
                            NULL, g_hMenu, hInst, NULL);
-    if (!hwnd) return 1;
+    if (!hwnd) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "No pude crear la ventana (codigo %lu).",
+                 (unsigned long) GetLastError());
+        debug_log("APP: %s", buf);
+        MessageBoxA(NULL, buf, APP_TITLE, MB_OK | MB_ICONERROR);
+        return 1;
+    }
+    debug_log("APP: ventana creada");
     g_hwnd = hwnd;
     if (hIcon) {
         SendMessageA(hwnd, WM_SETICON, ICON_BIG, (LPARAM) hIcon);
