@@ -20,6 +20,19 @@ installed on the device. It works on _Linux_, _Windows_, and _macOS_.
 
 ![screenshot](assets/screenshot-debian-600.jpg)
 
+## Versión POCO F6 Pro (esta rama)
+
+> Esta rama (`poco-f6-pro`) añade una versión propia para el **POCO F6 Pro** en
+> Windows: una app con barra de menú, icono propio y un preset optimizado
+> (1080p, 60 fps, audio espejo), en un solo `.exe` autoextraíble y sin
+> ventana de consola.
+>
+> Todo está en [poco-f6-pro/README.md](poco-f6-pro/README.md): descargas,
+> opciones del menú, conexión USB y WiFi, y cómo se construye.
+>
+> ![Ventana principal de PantallaEspejo-POCOF6Pro](poco-f6-pro/screenshots/ventana-principal.svg)
+> ![Menú Vídeo de PantallaEspejo-POCOF6Pro](poco-f6-pro/screenshots/menu-video.svg)
+
 It focuses on:
 
  - **lightness**: native, displays only the device screen
