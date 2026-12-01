@@ -110,6 +110,12 @@ en una barra en la parte superior de la ventana del espejo: aparece al
 acercar el ratón a su borde superior y se esconde sola al alejarlo, para
 no tapar el juego. Al cerrar un menú, el teclado vuelve al espejo.
 
+## Comparación de rendimiento
+
+[Comparación con el scrcpy original](COMPARACION-RENDIMIENTO.md): la
+tabla de parámetros (resolución, FPS, bitrate, latencia) y un
+[script de benchmark](Benchmark.bat) para medir FPS, CPU y RAM en tu PC.
+
 ## Antes de conectar
 
 En el POCO F6 Pro activa, en **Opciones de desarrollador**:
