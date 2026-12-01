@@ -17,7 +17,7 @@ ventana de consola.
 
 | Menú | Opciones |
 | --- | --- |
-| Archivo | Iniciar espejo, Detener espejo, Salir |
+| Archivo | Iniciar espejo, Detener espejo, iniciar automáticamente al abrir, Salir |
 | Vídeo | Resolución (1080p, 720p, 1440p nativa), FPS (60/30), códec (H.264/H.265), bitrate (8/12/16 Mbps) |
 | Audio | Modo (espejo a la PC, también en el teléfono, sin audio), códec (Opus/AAC) |
 | Ventana | Pantalla completa, siempre encima, sin bordes, apagar pantalla del teléfono, mantener despierto |
@@ -29,6 +29,16 @@ ventana de consola.
 Los ajustes se guardan solos en `PantallaEspejo-POCOF6Pro.ini`, junto al `.exe`,
 así que la próxima vez arranca con lo que elegiste. El registro de la ventana
 muestra lo que pasa (por ejemplo, si no detecta el teléfono).
+
+## Primera vez y después
+
+La primera vez que abres la app, elige las opciones y pulsa **Iniciar espejo**:
+esa configuración queda guardada. A partir de ahí, cada vez que abras la app
+el espejo **inicia solo** con lo guardado, sin tener que elegir nada. La
+ventana de la app se queda abierta mientras el espejo está en marcha, con la
+barra de menú para cambiar algo si hace falta (los cambios se aplican al
+volver a iniciar el espejo). Si prefieres que no inicie solo, quita la marca
+en **Archivo > Iniciar espejo automáticamente al abrir**.
 
 ## Uso
 
